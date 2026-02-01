@@ -166,26 +166,38 @@ export async function getProductsByVendor(vendorId: string): Promise<Product[]> 
 // ==================== ORDERS ====================
 
 export async function createOrder(
-  totalAmount: number,
   cashReceived: number,
-  changeAmount: number,
   cartItems: CartItem[]
 ): Promise<Order | null> {
   try {
     // Validate inputs
-    if (totalAmount <= 0) {
-      throw new Error('Total amount must be greater than 0');
-    }
     if (cartItems.length === 0) {
       throw new Error('Cart cannot be empty');
     }
 
+    // Recalculate total to prevent tampering
+    let calculatedTotal = 0;
+    cartItems.forEach(item => {
+      if (item.price < 0 || item.quantity <= 0) {
+        throw new Error(`Invalid item in cart: ${item.name}`);
+      }
+      calculatedTotal += item.price * item.quantity;
+    });
+
+    if (calculatedTotal <= 0) {
+      throw new Error('Order total must be greater than 0');
+    }
+
+    // Calculate change amount to prevent tampering
+    // If cashReceived is 0, it might be a non-cash transaction (though not currently supported)
+    const calculatedChange = cashReceived > 0 ? Math.max(0, cashReceived - calculatedTotal) : 0;
+
     // Create order
     const newOrder: Order = {
       id: `order_${Date.now()}`,
-      total_amount: totalAmount,
+      total_amount: calculatedTotal,
       cash_received: cashReceived,
-      change_amount: changeAmount,
+      change_amount: calculatedChange,
       order_date: new Date().toISOString().split('T')[0],
       created_at: new Date().toISOString(),
     };
@@ -381,15 +393,34 @@ export async function exportData() {
 /**
  * Import data from JSON (for restore)
  */
-export async function importData(data: any) {
+export async function importData(data: unknown) {
   try {
-    const { products, categories, vendors, orders, orderItems } = data;
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid data format: Expected an object');
+    }
 
-    if (categories) await db.categories.bulkAdd(categories);
-    if (vendors) await db.vendors.bulkAdd(vendors);
-    if (products) await db.products.bulkAdd(products);
-    if (orders) await db.orders.bulkAdd(orders);
-    if (orderItems) await db.orderItems.bulkAdd(orderItems);
+    const dataObj = data as Record<string, unknown>;
+    const { products, categories, vendors, orders, orderItems } = dataObj;
+
+    if (categories && Array.isArray(categories)) {
+      await db.categories.bulkAdd(categories);
+    }
+
+    if (vendors && Array.isArray(vendors)) {
+      await db.vendors.bulkAdd(vendors);
+    }
+
+    if (products && Array.isArray(products)) {
+      await db.products.bulkAdd(products);
+    }
+
+    if (orders && Array.isArray(orders)) {
+      await db.orders.bulkAdd(orders);
+    }
+
+    if (orderItems && Array.isArray(orderItems)) {
+      await db.orderItems.bulkAdd(orderItems);
+    }
 
     console.log('✅ Data imported successfully');
   } catch (error) {

@@ -114,7 +114,8 @@ export function CashierPage() {
             }
 
             // Save order to IndexedDB
-            const order = await createOrder(total, cashReceived, change, cart);
+            // Recalculates total and change internally for security
+            const order = await createOrder(cashReceived, cart);
 
             if (!order) {
                 throw new Error('Gagal menyimpan pesanan');
