@@ -275,7 +275,7 @@ export function ProductForm({
                 name="emoji"
                 value={formData.emoji}
                 onChange={handleInputChange}
-                maxLength="2"
+                maxLength={2}
                 placeholder="📦"
                 className="flex-1 px-4 py-3 border border-slate-300 rounded-lg font-semibold text-center focus:outline-none focus:ring-2 focus:ring-orange-500"
               />

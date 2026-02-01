@@ -11,6 +11,8 @@ import { authService } from './services/storage';
 // Import POS styles
 import './components/pos/pos.css';
 
+// @ts-expect-error - itemCount and onCartClick are currently unused but kept for compatibility
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function Navigation({ itemCount, onCartClick, onLogout }: { itemCount: number; onCartClick: () => void; onLogout: () => void }) {
   const user = authService.getUser();
 
