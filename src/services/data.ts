@@ -166,26 +166,34 @@ export async function getProductsByVendor(vendorId: string): Promise<Product[]> 
 // ==================== ORDERS ====================
 
 export async function createOrder(
-  totalAmount: number,
+  _totalAmount: number,
   cashReceived: number,
-  changeAmount: number,
+  _changeAmount: number,
   cartItems: CartItem[]
 ): Promise<Order | null> {
   try {
+    // Defense in depth: Recalculate total and change internally
+    // to prevent price tampering from the client-side UI.
+    const calculatedTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const calculatedChange = cashReceived - calculatedTotal;
+
     // Validate inputs
-    if (totalAmount <= 0) {
+    if (calculatedTotal <= 0) {
       throw new Error('Total amount must be greater than 0');
     }
     if (cartItems.length === 0) {
       throw new Error('Cart cannot be empty');
     }
+    if (cashReceived < calculatedTotal) {
+      throw new Error('Insufficient cash received');
+    }
 
-    // Create order
+    // Create order using recalculated values
     const newOrder: Order = {
       id: `order_${Date.now()}`,
-      total_amount: totalAmount,
+      total_amount: calculatedTotal,
       cash_received: cashReceived,
-      change_amount: changeAmount,
+      change_amount: calculatedChange,
       order_date: new Date().toISOString().split('T')[0],
       created_at: new Date().toISOString(),
     };
@@ -381,9 +389,18 @@ export async function exportData() {
 /**
  * Import data from JSON (for restore)
  */
-export async function importData(data: any) {
+export async function importData(data: unknown) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid import data: data must be a non-null object');
+  }
+
   try {
-    const { products, categories, vendors, orders, orderItems } = data;
+    const d = data as Record<string, unknown>;
+    const categories = d.categories as Category[] | undefined;
+    const vendors = d.vendors as Vendor[] | undefined;
+    const products = d.products as Product[] | undefined;
+    const orders = d.orders as Order[] | undefined;
+    const orderItems = d.orderItems as OrderItem[] | undefined;
 
     if (categories) await db.categories.bulkAdd(categories);
     if (vendors) await db.vendors.bulkAdd(vendors);

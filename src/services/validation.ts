@@ -11,22 +11,28 @@ export interface ValidationError {
 /**
  * Validate product input
  */
-export function validateProduct(data: any): ValidationError[] {
+export function validateProduct(data: unknown): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Input must be a non-null object' }];
+  }
+
+  const d = data as Record<string, unknown>;
+
+  if (!d.name || typeof d.name !== 'string' || d.name.trim() === '') {
     errors.push({ field: 'name', message: 'Product name is required' });
   }
 
-  if (typeof data.price !== 'number' || data.price <= 0) {
+  if (typeof d.price !== 'number' || d.price <= 0) {
     errors.push({ field: 'price', message: 'Price must be greater than 0' });
   }
 
-  if (!data.product_type || !['OWN_PRODUCTION', 'RESELL', 'CONSIGNMENT'].includes(data.product_type)) {
+  if (!d.product_type || typeof d.product_type !== 'string' || !['OWN_PRODUCTION', 'RESELL', 'CONSIGNMENT'].includes(d.product_type)) {
     errors.push({ field: 'product_type', message: 'Invalid product type' });
   }
 
-  if (data.product_type === 'CONSIGNMENT' && !data.vendor_id) {
+  if (d.product_type === 'CONSIGNMENT' && !d.vendor_id) {
     errors.push({ field: 'vendor_id', message: 'Vendor is required for consignment products' });
   }
 
@@ -36,10 +42,16 @@ export function validateProduct(data: any): ValidationError[] {
 /**
  * Validate category input
  */
-export function validateCategory(data: any): ValidationError[] {
+export function validateCategory(data: unknown): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Input must be a non-null object' }];
+  }
+
+  const d = data as Record<string, unknown>;
+
+  if (!d.name || typeof d.name !== 'string' || d.name.trim() === '') {
     errors.push({ field: 'name', message: 'Category name is required' });
   }
 
@@ -49,14 +61,20 @@ export function validateCategory(data: any): ValidationError[] {
 /**
  * Validate vendor input
  */
-export function validateVendor(data: any): ValidationError[] {
+export function validateVendor(data: unknown): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Input must be a non-null object' }];
+  }
+
+  const d = data as Record<string, unknown>;
+
+  if (!d.name || typeof d.name !== 'string' || d.name.trim() === '') {
     errors.push({ field: 'name', message: 'Vendor name is required' });
   }
 
-  if (data.phone && !/^[0-9+\-\s()]*$/.test(data.phone)) {
+  if (d.phone && typeof d.phone === 'string' && !/^[0-9+\-\s()]*$/.test(d.phone)) {
     errors.push({ field: 'phone', message: 'Invalid phone number format' });
   }
 
@@ -89,18 +107,24 @@ export function validatePayment(
 /**
  * Validate order data
  */
-export function validateOrder(data: any): ValidationError[] {
+export function validateOrder(data: unknown): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  if (!data.total_amount || typeof data.total_amount !== 'number' || data.total_amount <= 0) {
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Input must be a non-null object' }];
+  }
+
+  const d = data as Record<string, unknown>;
+
+  if (!d.total_amount || typeof d.total_amount !== 'number' || d.total_amount <= 0) {
     errors.push({ field: 'total_amount', message: 'Order total must be greater than 0' });
   }
 
-  if (!Array.isArray(data.items) || data.items.length === 0) {
+  if (!Array.isArray(d.items) || d.items.length === 0) {
     errors.push({ field: 'items', message: 'Order must contain at least one item' });
   }
 
-  if (data.cash_received && typeof data.cash_received !== 'number') {
+  if (d.cash_received && typeof d.cash_received !== 'number') {
     errors.push({ field: 'cash_received', message: 'Invalid cash amount' });
   }
 
@@ -131,7 +155,7 @@ export function getFieldError(errors: ValidationError[], field: string): string 
 /**
  * Safe number parsing
  */
-export function parseNumber(value: any, defaultValue: number = 0): number {
+export function parseNumber(value: unknown, defaultValue: number = 0): number {
   const num = Number(value);
   return Number.isFinite(num) ? num : defaultValue;
 }
@@ -139,7 +163,7 @@ export function parseNumber(value: any, defaultValue: number = 0): number {
 /**
  * Safe string parsing
  */
-export function parseString(value: any, defaultValue: string = ''): string {
+export function parseString(value: unknown, defaultValue: string = ''): string {
   return typeof value === 'string' ? value.trim() : defaultValue;
 }
 
