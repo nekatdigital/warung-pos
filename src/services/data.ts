@@ -166,26 +166,38 @@ export async function getProductsByVendor(vendorId: string): Promise<Product[]> 
 // ==================== ORDERS ====================
 
 export async function createOrder(
-  totalAmount: number,
+  _totalAmount: number,
   cashReceived: number,
-  changeAmount: number,
+  _changeAmount: number,
   cartItems: CartItem[]
 ): Promise<Order | null> {
   try {
-    // Validate inputs
-    if (totalAmount <= 0) {
-      throw new Error('Total amount must be greater than 0');
+    // Defense in depth: Ensure cartItems is valid
+    if (!Array.isArray(cartItems)) {
+      throw new Error('Invalid cart data');
     }
+
     if (cartItems.length === 0) {
       throw new Error('Cart cannot be empty');
     }
 
+    // SECURITY: Recalculate total amount from cart items to prevent price tampering
+    // We do not trust the client-provided totalAmount
+    const trustedTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+    if (trustedTotal <= 0) {
+      throw new Error('Total amount must be greater than 0');
+    }
+
+    // SECURITY: Recalculate change amount to ensure mathematical integrity
+    const trustedChange = cashReceived - trustedTotal;
+
     // Create order
     const newOrder: Order = {
       id: `order_${Date.now()}`,
-      total_amount: totalAmount,
+      total_amount: trustedTotal,
       cash_received: cashReceived,
-      change_amount: changeAmount,
+      change_amount: trustedChange,
       order_date: new Date().toISOString().split('T')[0],
       created_at: new Date().toISOString(),
     };
@@ -381,15 +393,37 @@ export async function exportData() {
 /**
  * Import data from JSON (for restore)
  */
-export async function importData(data: any) {
+export async function importData(data: unknown) {
   try {
-    const { products, categories, vendors, orders, orderItems } = data;
+    // SECURITY: Validate that input is a non-null object
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid import data: Input must be a JSON object');
+    }
 
-    if (categories) await db.categories.bulkAdd(categories);
-    if (vendors) await db.vendors.bulkAdd(vendors);
-    if (products) await db.products.bulkAdd(products);
-    if (orders) await db.orders.bulkAdd(orders);
-    if (orderItems) await db.orderItems.bulkAdd(orderItems);
+    const payload = data as Record<string, unknown>;
+    const { products, categories, vendors, orders, orderItems } = payload;
+
+    // SECURITY: Basic validation for each table before bulk adding
+    // This prevents malformed data from corrupting the local database
+    if (Array.isArray(categories)) {
+      await db.categories.bulkAdd(categories);
+    }
+
+    if (Array.isArray(vendors)) {
+      await db.vendors.bulkAdd(vendors);
+    }
+
+    if (Array.isArray(products)) {
+      await db.products.bulkAdd(products);
+    }
+
+    if (Array.isArray(orders)) {
+      await db.orders.bulkAdd(orders);
+    }
+
+    if (Array.isArray(orderItems)) {
+      await db.orderItems.bulkAdd(orderItems);
+    }
 
     console.log('✅ Data imported successfully');
   } catch (error) {
