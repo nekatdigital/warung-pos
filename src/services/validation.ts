@@ -14,6 +14,10 @@ export interface ValidationError {
 export function validateProduct(data: any): ValidationError[] {
   const errors: ValidationError[] = [];
 
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Product data is required' }];
+  }
+
   if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
     errors.push({ field: 'name', message: 'Product name is required' });
   }
@@ -39,6 +43,10 @@ export function validateProduct(data: any): ValidationError[] {
 export function validateCategory(data: any): ValidationError[] {
   const errors: ValidationError[] = [];
 
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Category data is required' }];
+  }
+
   if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
     errors.push({ field: 'name', message: 'Category name is required' });
   }
@@ -51,6 +59,10 @@ export function validateCategory(data: any): ValidationError[] {
  */
 export function validateVendor(data: any): ValidationError[] {
   const errors: ValidationError[] = [];
+
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Vendor data is required' }];
+  }
 
   if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
     errors.push({ field: 'name', message: 'Vendor name is required' });
@@ -92,12 +104,29 @@ export function validatePayment(
 export function validateOrder(data: any): ValidationError[] {
   const errors: ValidationError[] = [];
 
+  if (!data || typeof data !== 'object') {
+    return [{ field: 'data', message: 'Order data is required' }];
+  }
+
   if (!data.total_amount || typeof data.total_amount !== 'number' || data.total_amount <= 0) {
     errors.push({ field: 'total_amount', message: 'Order total must be greater than 0' });
   }
 
   if (!Array.isArray(data.items) || data.items.length === 0) {
     errors.push({ field: 'items', message: 'Order must contain at least one item' });
+  } else {
+    // Deep validation for items
+    data.items.forEach((item: any, index: number) => {
+      if (!item.name) {
+        errors.push({ field: `items[${index}].name`, message: 'Item name is required' });
+      }
+      if (typeof item.price !== 'number' || item.price <= 0) {
+        errors.push({ field: `items[${index}].price`, message: 'Item price must be greater than 0' });
+      }
+      if (typeof item.quantity !== 'number' || item.quantity <= 0) {
+        errors.push({ field: `items[${index}].quantity`, message: 'Item quantity must be greater than 0' });
+      }
+    });
   }
 
   if (data.cash_received && typeof data.cash_received !== 'number') {

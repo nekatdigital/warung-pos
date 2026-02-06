@@ -166,26 +166,36 @@ export async function getProductsByVendor(vendorId: string): Promise<Product[]> 
 // ==================== ORDERS ====================
 
 export async function createOrder(
-  totalAmount: number,
+  _totalAmount: number,
   cashReceived: number,
-  changeAmount: number,
+  _changeAmount: number,
   cartItems: CartItem[]
 ): Promise<Order | null> {
   try {
     // Validate inputs
-    if (totalAmount <= 0) {
+    if (!Array.isArray(cartItems) || cartItems.length === 0) {
+      throw new Error('Cart cannot be empty and must be an array');
+    }
+
+    // Recalculate total to prevent price tampering
+    // Security: Never trust client-side financial calculations
+    const calculatedTotal = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const calculatedChange = cashReceived - calculatedTotal;
+
+    if (calculatedTotal <= 0) {
       throw new Error('Total amount must be greater than 0');
     }
-    if (cartItems.length === 0) {
-      throw new Error('Cart cannot be empty');
+
+    if (cashReceived < calculatedTotal) {
+      throw new Error('Insufficient cash received');
     }
 
     // Create order
     const newOrder: Order = {
       id: `order_${Date.now()}`,
-      total_amount: totalAmount,
+      total_amount: calculatedTotal,
       cash_received: cashReceived,
-      change_amount: changeAmount,
+      change_amount: calculatedChange,
       order_date: new Date().toISOString().split('T')[0],
       created_at: new Date().toISOString(),
     };
@@ -382,6 +392,10 @@ export async function exportData() {
  * Import data from JSON (for restore)
  */
 export async function importData(data: any) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Invalid import data: data must be a non-null object');
+  }
+
   try {
     const { products, categories, vendors, orders, orderItems } = data;
 
